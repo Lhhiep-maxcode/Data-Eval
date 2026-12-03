@@ -12,6 +12,7 @@ import plotly.graph_objects as go
 import plotly.io as pio
 
 from .config import ReportOptions
+from .png_export import export_html_to_png
 
 
 def build_figures(frame: pd.DataFrame, statistics: dict, options: ReportOptions, seed: int):
@@ -195,10 +196,13 @@ def write_artifacts(
     json_tmp.replace(output / "statistics.json")
     plots = build_figures(frame, statistics, options, seed)
     fragments = []
+    html_files = []
     for index, (name, figure) in enumerate(plots):
         figure.update_layout(template="plotly_white", margin=dict(l=45, r=30, t=65, b=45))
         safe_name = re.sub(r"[^A-Za-z0-9_.-]", "_", name)
-        pio.write_html(figure, figures_dir / f"{safe_name}.html", include_plotlyjs="directory")
+        figure_path = figures_dir / f"{safe_name}.html"
+        pio.write_html(figure, figure_path, include_plotlyjs="directory")
+        html_files.append(figure_path)
         fragments.append(
             pio.to_html(
                 figure,
@@ -299,3 +303,5 @@ row=>{row.style.display=row.textContent.toLowerCase().includes(query)?'':'none';
     report_tmp = output / "report.html.tmp"
     report_tmp.write_text(document, encoding="utf-8")
     report_tmp.replace(output / "report.html")
+    if options.export_png:
+        export_html_to_png([*html_files, output / "report.html"], options)

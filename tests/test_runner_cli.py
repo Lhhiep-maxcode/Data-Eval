@@ -15,6 +15,7 @@ from sft_eval.config import (
     EmbeddingOptions,
     Endpoint,
     NaturalnessOptions,
+    ReportOptions,
 )
 
 
@@ -82,6 +83,7 @@ def test_all_metrics_mock_vllm_and_resume(tmp_path, repository_root, monkeypatch
         },
         naturalness=NaturalnessOptions(max_context_tokens=5, stride=2),
         diversity=DiversityOptions(n_clusters=3, umap=False),
+        report=ReportOptions(export_png=False),
     )
     config.cache.path = tmp_path / "cache.sqlite3"
     statistics = asyncio.run(runner.evaluate(config))
@@ -119,6 +121,7 @@ embedding: {backend: tfidf, max_features: 64}
 diversity: {n_clusters: 2, umap: false}
 redundancy: {near_duplicates: false}
 cache: {enabled: false}
+report: {export_png: false}
 """,
         "utf-8",
     )
@@ -141,7 +144,16 @@ cache: {enabled: false}
         )
     output = tmp_path / "comparison"
     assert (
-        main(["compare", str(tmp_path / "one"), str(tmp_path / "two"), "--output", str(output)])
+        main(
+            [
+                "compare",
+                str(tmp_path / "one"),
+                str(tmp_path / "two"),
+                "--output",
+                str(output),
+                "--no-png",
+            ]
+        )
         == 0
     )
     frame = pd.read_parquet(output / "sample_scores.parquet")
@@ -173,6 +185,7 @@ def test_embedding_failure_still_writes_exact_results(tmp_path, repository_root,
         metrics=["diversity", "redundancy"],
         output_dir=tmp_path / "failed",
         embedding=EmbeddingOptions(backend="tfidf"),
+        report=ReportOptions(export_png=False),
     )
     config.cache.enabled = False
     statistics = asyncio.run(runner.evaluate(config))

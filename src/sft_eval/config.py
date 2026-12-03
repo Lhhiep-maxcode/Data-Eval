@@ -135,6 +135,12 @@ class CacheOptions(Options):
 class ReportOptions(Options):
     max_table_rows: int = Field(default=200, ge=0)
     max_plot_points: int = Field(default=20000, ge=1)
+    export_png: bool = True
+    png_width: int = Field(default=1400, ge=200, le=10000)
+    png_height: int = Field(default=800, ge=200, le=10000)
+    png_scale: float = Field(default=1, ge=0.25, le=4)
+    png_timeout: float = Field(default=60, gt=0)
+    browser_path: Path | None = None
 
 
 class Config(Options):
@@ -194,6 +200,8 @@ def load_config(path: Path) -> Config:
         dataset.path = resolve_path(dataset.path, path.parent)
     config.output_dir = resolve_path(config.output_dir, path.parent)
     config.cache.path = resolve_path(config.cache.path, path.parent)
+    if config.report.browser_path is not None:
+        config.report.browser_path = resolve_path(config.report.browser_path, path.parent)
     return config
 
 

@@ -15,6 +15,7 @@ from sft_eval.config import (
     DatasetOptions,
     Endpoint,
     NaturalnessOptions,
+    ReportOptions,
     TokenizerOptions,
 )
 from sft_eval.data import parse_sample
@@ -169,6 +170,7 @@ def test_spawned_judges_order_concurrency_and_resume(tmp_path, sample_file, fake
         metrics=["correctness", "alignment", "context_length"],
         tokenizer=TokenizerOptions(backend="byte", use_chat_template=False),
         endpoints={"judge": Endpoint(base_url=url, model="test", retries=0)},
+        report=ReportOptions(export_png=False),
     )
     config.cache.path = tmp_path / "shared.sqlite3"
     statistics = asyncio.run(evaluate(config))
@@ -220,6 +222,7 @@ def test_spawned_naturalness_with_local_tokenizer(tmp_path, sample_file, fake_vl
         tokenizer=TokenizerOptions(name=str(tokenizer_dir), use_chat_template=False),
         endpoints={"naturalness": Endpoint(base_url=url, model="test", retries=0)},
         naturalness=NaturalnessOptions(max_context_tokens=32, stride=8),
+        report=ReportOptions(export_png=False),
     )
     config.cache.path = tmp_path / "likelihood.sqlite3"
     result = asyncio.run(evaluate(config))
@@ -239,6 +242,7 @@ def test_module_cli_spawn_matches_single_process(tmp_path, sample_file, reposito
 tokenizer: {backend: byte, use_chat_template: false}
 redundancy: {near_duplicates: false}
 cache: {enabled: false}
+report: {export_png: false}
 """,
         encoding="utf-8",
     )

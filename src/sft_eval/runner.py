@@ -36,6 +36,7 @@ def provenance(config: Config) -> dict:
         "transformers",
         "sentence-transformers",
         "plotly",
+        "playwright",
         "httpx",
         "pyarrow",
     ):

@@ -13,6 +13,10 @@ python -m venv .venv
 # Linux/macOS: source .venv/bin/activate
 # PowerShell: .venv\Scripts\Activate.ps1
 python -m pip install -e ".[hf]"
+# PNG exports require a headless browser. Existing Chrome/Chromium/Edge is detected.
+python -m playwright install chromium
+# On Linux containers, also install browser system libraries:
+# python -m playwright install --with-deps chromium
 # Optional local Sentence Transformers embedding backend:
 python -m pip install -e ".[local]"
 # Development:
@@ -80,6 +84,10 @@ sft-eval evaluate --config configs/offline.yaml
 # Compare artifacts from previous runs with distinct dataset names:
 sft-eval compare output/math output/code --output output/saved-comparison
 
+# Convert every existing HTML under an output directory, without model requests:
+sft-eval export-png output
+sft-eval export-png output/a4_preview_021226 --width 1600 --height 900 --scale 2
+
 # Supplied A4 preview: configure endpoint/model/tokenizer settings in this YAML first.
 sft-eval evaluate --config configs/a4_preview.yaml
 
@@ -90,7 +98,8 @@ sft-eval evaluate --config configs/offline.yaml --dataset "a4_preview_021226=C:/
 YAML paths are relative to the configuration file. `--dataset` replaces the YAML datasets
 and uses the default domain `general` and `messages_only: true`; set per-dataset domains in YAML for domain-specific
 rubrics. `--output`, `--seed`, `--sample-size`, `--only`, `--processes`,
-`--process-batch-size`, and `--no-cache` override YAML.
+`--process-batch-size`, and `--no-cache` override YAML. `--no-png` disables automatic PNG
+export for an evaluation or comparison.
 The same command resumes automatically after an interruption. Exit codes: `0` completed,
 `1` configuration/input/artifact error, `2` artifacts written with some failed metrics,
 `130` interrupted. Judge abstentions are recorded separately and are not request failures.
@@ -327,8 +336,10 @@ Every output root contains:
 ```text
 sample_scores.parquet      # Evaluated messages, IDs, metric values/status/error fields
 statistics.json            # Independent per-dataset metric statistics and provenance
-figures/*.html             # Plotly histograms, bars, boxes, UMAP; shared plotly.min.js
+figures/*.html             # Interactive Plotly figures; shared plotly.min.js
+figures/*.png              # Matching static chart images
 report.html                # Self-contained interactive charts and searchable sample preview
+report.png                 # Full-page image of the report
 resolved_config.yaml       # Effective evaluation configuration
 datasets/<name>/...        # Per-dataset artifacts when evaluating multiple datasets
 ```
@@ -336,6 +347,33 @@ datasets/<name>/...        # Per-dataset artifacts when evaluating multiple data
 Reports include score coverage, errors, and provenance. Histograms use all selected rows;
 box/scatter plots use at most `report.max_plot_points` seeded samples. The sample browser
 shows `report.max_table_rows` rows with truncated preview text; Parquet retains full text.
+Every generated HTML has a PNG with the same filename stem beside it, including reports
+under `datasets/<name>/`. HTML files are retained for interactive use. PNGs are exported
+automatically for both `evaluate` and `compare`; no model inference is needed to convert
+previous results with `sft-eval export-png <directory-or-html-file>`. Directories are scanned
+recursively. Plotly charts use native PNG export; reports use full-page browser screenshots.
+The converter waits for Plotly and fonts to finish rendering, and reports failures explicitly.
+Browser setup errors do not remove the already-written HTML, Parquet, or statistics files.
+
+PNG rendering uses Playwright with headless Chromium, or an existing Chrome/Chromium/Edge
+installation. For Linux servers without a browser, run
+`python -m playwright install --with-deps chromium`. Rendering settings are configurable:
+
+```yaml
+report:
+  export_png: true
+  png_width: 1400
+  png_height: 800
+  png_scale: 1
+  png_timeout: 60
+  # browser_path: /usr/bin/chromium
+```
+
+`png_scale: 2` doubles image resolution; report PNG height follows the complete page length.
+`browser_path` is relative to the configuration file unless absolute. For existing HTML,
+the CLI accepts `--width`, `--height`, `--scale`, and `--browser-path`.
+Set `report.export_png: false` or use `--no-png` to generate HTML without a browser.
+
 Open `report.html` directly in a browser; no report server or network is needed. Length plots
 keep byte and token units separate. Comparison reports do not align clusters from separate
 runs; run datasets together for a common fit. Also inspect model, prompt, tokenizer, domain,
