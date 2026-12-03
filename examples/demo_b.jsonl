@@ -1,0 +1,6 @@
+{"id":"code-b1","messages":[{"role":"user","content":"Write a Python function that adds two numbers."},{"role":"assistant","content":"def add(a, b):\n    return a + b"}]}
+{"id":"code-b2","messages":[{"role":"user","content":"Write a Python function that multiplies two numbers."},{"role":"assistant","content":"def multiply(a, b):\n    return a * b"}]}
+{"id":"code-b3","messages":[{"role":"user","content":"What does len do in Python?"},{"role":"assistant","content":"It returns the number of items in a collection."}]}
+{"id":"code-b4","messages":[{"role":"user","content":"How do I handle exceptions in Python?"},{"role":"assistant","content":"Use try and except blocks around operations that may raise an exception."}]}
+{"id":"code-b5","messages":[{"role":"user","content":"How do I handle exceptions in Python?"},{"role":"assistant","content":"Use try and except blocks around operations that may raise an exception."}]}
+{"id":"code-b6","messages":[{"role":"user","content":"Give a Python list comprehension for squares from zero to four."},{"role":"assistant","content":"[x * x for x in range(5)]"}]}

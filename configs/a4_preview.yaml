@@ -1,0 +1,46 @@
+# Configure the judge, likelihood, embedding endpoints and matching tokenizer before
+# running all metrics. Every dataset record is evaluated using only its messages field.
+datasets:
+  - name: a4_preview_021226
+    path: C:/Users/admin/Downloads/a4_preview_021226.jsonl
+    domain: Vietnamese legal question answering using the supplied context
+    messages_only: true
+output_dir: ../output/a4_preview_021226
+seed: 42
+processes: 4
+process_batch_size: 8
+concurrency: 8
+metrics: [correctness, naturalness, alignment, diversity, context_length, redundancy]
+
+endpoints:
+  judge:
+    base_url: http://localhost:8000/v1
+    model: judge-model
+    revision: deployed-weights-v1
+  naturalness:
+    base_url: http://localhost:8000/v1
+    model: judge-model
+    revision: deployed-weights-v1
+  embedding:
+    base_url: http://localhost:8001/v1
+    model: embedding-model
+    revision: deployed-weights-v1
+tokenizer:
+  backend: huggingface
+  name: Qwen/Qwen2.5-7B-Instruct
+  use_chat_template: true
+naturalness:
+  max_context_tokens: 4095
+  stride: 1024
+embedding:
+  backend: vllm
+  endpoint: embedding
+  target: full
+  batch_size: 16
+diversity:
+  n_clusters: 10
+  umap: true
+redundancy:
+  threshold: 0.97
+cache:
+  path: ../.sft-eval-cache/a4_preview.sqlite3

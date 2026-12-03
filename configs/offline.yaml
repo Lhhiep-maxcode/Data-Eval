@@ -1,0 +1,31 @@
+# This demonstration measures lexical diversity and byte lengths, not LLM quality.
+datasets:
+  - name: demo_a
+    path: ../examples/demo_a.jsonl
+    domain: general
+  - name: demo_b
+    path: ../examples/demo_b.jsonl
+    domain: general
+output_dir: ../output/offline
+seed: 42
+concurrency: 4
+processes: 2
+process_batch_size: 4
+metrics: [context_length, diversity, redundancy]
+tokenizer:
+  backend: byte
+  use_chat_template: false
+embedding:
+  backend: tfidf
+  max_features: 256
+  target: full
+diversity:
+  n_clusters: 4
+  umap: true
+  umap_neighbors: 5
+redundancy:
+  near_duplicates: true
+  threshold: 0.95
+  search: exact
+cache:
+  path: ../.sft-eval-cache/offline.sqlite3

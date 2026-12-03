@@ -1,0 +1,64 @@
+datasets:
+  - name: demo
+    path: ../examples/demo_a.jsonl
+    domain: general
+    messages_only: true
+output_dir: ../output/evaluation
+seed: 42
+concurrency: 8
+processes: 4
+process_batch_size: 16
+metrics: [correctness, naturalness, alignment, diversity, context_length, redundancy]
+
+endpoints:
+  judge:
+    base_url: http://localhost:8000/v1
+    model: judge-model
+    revision: deployed-weights-v1
+    timeout: 180
+    retries: 3
+    # api_key_env: VLLM_API_KEY
+  naturalness:
+    base_url: http://localhost:8000/v1
+    model: judge-model
+    revision: deployed-weights-v1
+  embedding:
+    base_url: http://localhost:8001/v1
+    model: embedding-model
+    revision: deployed-weights-v1
+
+tokenizer:
+  backend: huggingface
+  name: Qwen/Qwen2.5-7B-Instruct  # Must match the deployed naturalness model.
+  use_chat_template: true
+  trust_remote_code: false
+naturalness:
+  endpoint: naturalness
+  response_conditioning: instruction
+  max_context_tokens: 4095  # Reserve one position for the server's generated token.
+  stride: 1024
+embedding:
+  backend: vllm
+  endpoint: embedding
+  target: full
+  batch_size: 64
+diversity:
+  n_clusters: 20
+  batch_size: 1024
+  umap: true
+  umap_neighbors: 15
+  umap_min_dist: 0.1
+redundancy:
+  near_duplicates: true
+  threshold: 0.97
+  normalize_whitespace: true
+  casefold: false
+  search: auto
+  neighbors: 20
+  batch_size: 512
+cache:
+  enabled: true
+  path: ../.sft-eval-cache/results.sqlite3
+report:
+  max_table_rows: 200
+  max_plot_points: 20000
