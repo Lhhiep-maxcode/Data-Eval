@@ -222,6 +222,34 @@ model comes from `endpoints[embedding.endpoint].model`; `embedding.model` applie
 local backend. `target` selects `instruction`, `response`, or `full` for both clustering
 and semantic redundancy. Tune duplicate thresholds for the chosen model and domain.
 
+### Diagnosing HTTP errors and long embedding inputs
+
+HTTP errors include the server's structured error message, with a bounded length and
+known request text/API keys omitted. A `400` alone does not identify the cause; inspect
+that message for context length, input schema, unsupported task, or model configuration.
+The pipeline continues with independent metrics after an embedding failure, so a later
+`naturalness` progress message does not mean the embedding stage succeeded.
+
+Embedding inputs are not truncated automatically. A single overlong example can cause
+an entire HTTP batch to fail; reducing `embedding.batch_size` does not shorten that example.
+For a server with a 32,768-token context, you can explicitly allow truncation through its
+vLLM request options:
+
+```yaml
+endpoints:
+  embedding:
+    base_url: http://your-embedding-server:8000/v1
+    model: your-exact-served-model-name
+    extra_body:
+      truncate_prompt_tokens: 32000
+```
+
+Use a limit no larger than your server supports. Truncation affects the text represented
+by diversity and near-duplicate embeddings; stored messages and other metrics are unchanged.
+Full-text coverage of overlong inputs needs chunking and aggregation, which the embedding
+backend does not currently implement. The `naturalness.max_context_tokens` setting applies
+only to sliding-window likelihood scoring, not embedding input lengths.
+
 ## Metric definitions
 
 | Metric | Sample results | Dataset statistics |

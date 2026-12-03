@@ -4,7 +4,7 @@ import json
 import httpx
 import pytest
 
-from sft_eval.client import VLLMClient, bounded_map
+from sft_eval.client import VLLMClient, bounded_map, server_error_reason
 from sft_eval.config import Endpoint, JudgeOptions
 from sft_eval.evaluators.judge import CorrectnessEvaluator
 
@@ -71,6 +71,56 @@ def test_http_retries_and_nonretryable_status(monkeypatch):
             await client.close()
 
     asyncio.run(run())
+
+
+@pytest.mark.parametrize(
+    "body",
+    [
+        {"error": {"message": "Maximum context length is 32768 tokens; got 40000 tokens"}},
+        {"message": "Maximum context length is 32768 tokens; got 40000 tokens"},
+    ],
+)
+def test_failed_http_request_includes_server_reason(body):
+    async def run():
+        def transport(request):
+            return httpx.Response(400, json=body)
+
+        client = VLLMClient(1, transport=httpx.MockTransport(transport))
+        try:
+            with pytest.raises(RuntimeError, match="HTTP 400: Maximum context length is 32768"):
+                await client.post(Endpoint(model="test"), "embeddings", {"input": ["test"]})
+        finally:
+            await client.close()
+
+    asyncio.run(run())
+
+
+def test_structured_diagnostics_omit_validation_inputs_and_credentials():
+    response = httpx.Response(
+        400,
+        json={
+            "detail": [
+                {
+                    "msg": "Input must be a list",
+                    "input": "Private dataset contents",
+                }
+            ]
+        },
+    )
+    assert server_error_reason(response, {}, None) == "Input must be a list"
+    response = httpx.Response(
+        400,
+        json={
+            "error": {
+                "message": "Rejected Private dataset contents; credential=secret-api-key",
+            }
+        },
+    )
+    assert (
+        server_error_reason(response, {"input": ["Private dataset contents"]}, "secret-api-key")
+        == "Rejected [request text omitted]; credential=[redacted]"
+    )
+    assert server_error_reason(httpx.Response(400, text="arbitrary server HTML"), {}, None) is None
 
 
 @pytest.mark.parametrize("score", [0, 6, 2.5, True, "5"])
