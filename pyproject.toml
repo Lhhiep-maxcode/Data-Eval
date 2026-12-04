@@ -4,7 +4,7 @@ build-backend = "setuptools.build_meta"
 
 [project]
 name = "sft-data-eval"
-version = "0.1.0"
+version = "0.2.0"
 description = "Independent, reproducible quality metrics for OpenAI-format SFT datasets"
 readme = "README.md"
 requires-python = ">=3.10"
@@ -13,7 +13,7 @@ dependencies = [
   "pydantic>=2.7,<3", "PyYAML>=6", "scikit-learn>=1.3,<2",
   "plotly>=5.20,<7", "umap-learn>=0.5.6,<0.6",
   "threadpoolctl>=3.1",
-  "playwright>=1.49,<2",
+  "matplotlib>=3.8,<4",
 ]
 
 [project.optional-dependencies]
@@ -23,6 +23,7 @@ local = [
   "sentence-transformers>=3,<6",
 ]
 dev = ["pytest>=8,<10", "ruff>=0.9"]
+screenshots = ["playwright>=1.49,<2"]
 
 [project.scripts]
 sft-eval = "sft_eval.cli:main"

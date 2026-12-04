@@ -105,7 +105,8 @@ async def _export_async(files: list[Path], options: ReportOptions) -> list[Path]
         from playwright.async_api import async_playwright
     except ImportError as exc:
         raise RuntimeError(
-            "PNG export requires Playwright; reinstall with pip install -e ."
+            "HTML screenshots require Playwright; install with pip install -e '.[screenshots]'. "
+            "Use 'sft-eval render <results-directory>' for browser-free chart PNGs."
         ) from exc
     async with async_playwright() as playwright:
         browser = None
@@ -122,9 +123,12 @@ async def _export_async(files: list[Path], options: ReportOptions) -> list[Path]
                 errors.append(str(exc).splitlines()[0])
         if browser is None:
             raise RuntimeError(
-                "PNG export needs Chrome/Chromium. Run 'python -m playwright install chromium' "
+                "HTML screenshots need Chrome/Chromium. "
+                "Run 'python -m playwright install chromium' "
                 "(Linux containers: 'python -m playwright install --with-deps chromium'), "
-                "or set report.browser_path / --browser-path. " + "; ".join(errors)
+                "or set report.browser_path / --browser-path. "
+                "Use 'sft-eval render <results-directory>' for browser-free chart PNGs. "
+                + "; ".join(errors)
             )
         completed = []
         failures = []

@@ -63,6 +63,9 @@ report:
   max_table_rows: 200
   max_plot_points: 20000
   export_png: true
+  export_html: true
+  export_figure_html: false
+  export_report_png: false
   png_width: 1400
   png_height: 800
   png_scale: 1

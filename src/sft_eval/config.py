@@ -136,11 +136,20 @@ class ReportOptions(Options):
     max_table_rows: int = Field(default=200, ge=0)
     max_plot_points: int = Field(default=20000, ge=1)
     export_png: bool = True
+    export_html: bool = True
+    export_figure_html: bool = False
+    export_report_png: bool = False
     png_width: int = Field(default=1400, ge=200, le=10000)
     png_height: int = Field(default=800, ge=200, le=10000)
     png_scale: float = Field(default=1, ge=0.25, le=4)
     png_timeout: float = Field(default=60, gt=0)
     browser_path: Path | None = None
+
+    @model_validator(mode="after")
+    def validate_report_screenshot(self):
+        if self.export_report_png and not self.export_html:
+            raise ValueError("export_report_png requires export_html: true")
+        return self
 
 
 class Config(Options):

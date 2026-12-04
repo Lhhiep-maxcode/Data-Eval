@@ -13,17 +13,14 @@ python -m venv .venv
 # Linux/macOS: source .venv/bin/activate
 # PowerShell: .venv\Scripts\Activate.ps1
 python -m pip install -e ".[hf]"
-# PNG exports require a headless browser. Existing Chrome/Chromium/Edge is detected.
-python -m playwright install chromium
-# On Linux containers, also install browser system libraries:
-# python -m playwright install --with-deps chromium
 # Optional local Sentence Transformers embedding backend:
 python -m pip install -e ".[local]"
 # Development:
 python -m pip install -e ".[dev]"
 ```
 
-The core installation supports remote embeddings, UMAP, Plotly, and an offline byte/TF-IDF
+The core installation supports remote embeddings, UMAP, Matplotlib PNGs, Plotly reports,
+and an offline byte/TF-IDF
 demo. The `hf` extra adds Hugging Face tokenizers. Downloaded model artifacts follow the
 normal Hugging Face cache settings. No GPU is needed in the evaluation client.
 
@@ -84,9 +81,12 @@ sft-eval evaluate --config configs/offline.yaml
 # Compare artifacts from previous runs with distinct dataset names:
 sft-eval compare output/math output/code --output output/saved-comparison
 
-# Convert every existing HTML under an output directory, without model requests:
-sft-eval export-png output
-sft-eval export-png output/a4_preview_021226 --width 1600 --height 900 --scale 2
+# Rebuild charts from saved evaluation results: no browser and no model requests.
+sft-eval render output/a4_preview_021226
+sft-eval render output/a4_preview_021226 --output output/a4_preview_png --png-only
+
+# Evaluate and save PNG charts without any HTML:
+sft-eval evaluate --config configs/a4_preview.yaml --png-only
 
 # Supplied A4 preview: configure endpoint/model/tokenizer settings in this YAML first.
 sft-eval evaluate --config configs/a4_preview.yaml
@@ -99,7 +99,8 @@ YAML paths are relative to the configuration file. `--dataset` replaces the YAML
 and uses the default domain `general` and `messages_only: true`; set per-dataset domains in YAML for domain-specific
 rubrics. `--output`, `--seed`, `--sample-size`, `--only`, `--processes`,
 `--process-batch-size`, and `--no-cache` override YAML. `--no-png` disables automatic PNG
-export for an evaluation or comparison.
+export for an evaluation or comparison. `--png-only` enables chart PNGs and disables HTML
+and full-report screenshots.
 The same command resumes automatically after an interruption. Exit codes: `0` completed,
 `1` configuration/input/artifact error, `2` artifacts written with some failed metrics,
 `130` interrupted. Judge abstentions are recorded separately and are not request failures.
@@ -336,10 +337,8 @@ Every output root contains:
 ```text
 sample_scores.parquet      # Evaluated messages, IDs, metric values/status/error fields
 statistics.json            # Independent per-dataset metric statistics and provenance
-figures/*.html             # Interactive Plotly figures; shared plotly.min.js
-figures/*.png              # Matching static chart images
-report.html                # Self-contained interactive charts and searchable sample preview
-report.png                 # Full-page image of the report
+figures/*.png              # Direct Matplotlib/Agg charts; no HTML conversion or browser
+report.html                # Optional self-contained interactive Plotly report (default on)
 resolved_config.yaml       # Effective evaluation configuration
 datasets/<name>/...        # Per-dataset artifacts when evaluating multiple datasets
 ```
@@ -347,21 +346,32 @@ datasets/<name>/...        # Per-dataset artifacts when evaluating multiple data
 Reports include score coverage, errors, and provenance. Histograms use all selected rows;
 box/scatter plots use at most `report.max_plot_points` seeded samples. The sample browser
 shows `report.max_table_rows` rows with truncated preview text; Parquet retains full text.
-Every generated HTML has a PNG with the same filename stem beside it, including reports
-under `datasets/<name>/`. HTML files are retained for interactive use. PNGs are exported
-automatically for both `evaluate` and `compare`; no model inference is needed to convert
-previous results with `sft-eval export-png <directory-or-html-file>`. Directories are scanned
-recursively. Plotly charts use native PNG export; reports use full-page browser screenshots.
-The converter waits for Plotly and fonts to finish rendering, and reports failures explicitly.
-Browser setup errors do not remove the already-written HTML, Parquet, or statistics files.
+PNG charts are drawn directly from the figure data using Matplotlib's noninteractive Agg
+backend. Chrome, Chromium, Playwright, Kaleido, a display server, and intermediate chart
+HTML files are not required. Both `evaluate` and `compare` use this path by default,
+including per-dataset charts. The optional `report.html` embeds interactive Plotly charts.
+PNG and HTML share the same chart data, with renderer-specific styling.
 
-PNG rendering uses Playwright with headless Chromium, or an existing Chrome/Chromium/Edge
-installation. For Linux servers without a browser, run
-`python -m playwright install --with-deps chromium`. Rendering settings are configurable:
+If evaluation reached export before an older browser-based exporter failed, its
+`sample_scores.parquet` and `statistics.json` have already been written. Recover using:
+
+```bash
+python -m pip install -e .
+sft-eval render output/a4_preview_021226 --output output/a4_preview_png --png-only
+```
+
+`render` loads saved scores/statistics and rebuilds plots, including per-dataset outputs
+for comparisons. It never loads the source dataset, contacts model endpoints, or reruns
+evaluation. Omitting `--output` writes into the input results directory. Existing files
+from earlier exports are retained; a new output directory gives a clean PNG-only result.
+Rendering settings are configurable:
 
 ```yaml
 report:
   export_png: true
+  export_html: true
+  export_figure_html: false
+  export_report_png: false
   png_width: 1400
   png_height: 800
   png_scale: 1
@@ -369,10 +379,28 @@ report:
   # browser_path: /usr/bin/chromium
 ```
 
-`png_scale: 2` doubles image resolution; report PNG height follows the complete page length.
-`browser_path` is relative to the configuration file unless absolute. For existing HTML,
-the CLI accepts `--width`, `--height`, `--scale`, and `--browser-path`.
-Set `report.export_png: false` or use `--no-png` to generate HTML without a browser.
+`png_scale: 2` doubles image resolution. Set `export_html: false` or use `--png-only` to
+disable the interactive report. `export_figure_html: true` optionally saves separate HTML
+files under `figures/`; the default is PNG files only. To override report options when
+rebuilding results, use `sft-eval render <results-directory> --config <settings.yaml>`.
+
+Full-page `report.png` screenshots and legacy HTML conversion remain optional browser
+features. They are disabled during normal evaluation. To use them, install the extra:
+
+```bash
+python -m pip install -e ".[screenshots]"
+python -m playwright install --with-deps chromium
+# Convert legacy HTML files recursively:
+sft-eval export-png output
+```
+
+Set `export_report_png: true` with `export_html: true` to request a full report screenshot.
+If this optional screenshot fails, the completed chart PNGs and evaluation artifacts remain
+usable, a warning is logged, and details are written to `report_png_error.txt`.
+`browser_path` and `png_timeout` apply to these browser features; `browser_path` is relative
+to the configuration file unless absolute. `export-png` accepts `--width`, `--height`,
+`--scale`, and `--browser-path`. Set `report.export_png: false` or use `--no-png` to skip
+chart PNGs.
 
 Open `report.html` directly in a browser; no report server or network is needed. Length plots
 keep byte and token units separate. Comparison reports do not align clusters from separate

@@ -44,3 +44,8 @@ redundancy:
   threshold: 0.97
 cache:
   path: ../.sft-eval-cache/a4_preview.sqlite3
+report:
+  export_png: true
+  export_html: true
+  export_figure_html: false
+  export_report_png: false

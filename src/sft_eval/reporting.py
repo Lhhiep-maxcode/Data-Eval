@@ -2,6 +2,7 @@ from __future__ import annotations
 
 import html
 import json
+import logging
 import re
 from pathlib import Path
 
@@ -13,6 +14,9 @@ import plotly.io as pio
 
 from .config import ReportOptions
 from .png_export import export_html_to_png
+from .static_plots import write_figure_png
+
+log = logging.getLogger(__name__)
 
 
 def build_figures(frame: pd.DataFrame, statistics: dict, options: ReportOptions, seed: int):
@@ -196,21 +200,40 @@ def write_artifacts(
     json_tmp.replace(output / "statistics.json")
     plots = build_figures(frame, statistics, options, seed)
     fragments = []
-    html_files = []
     for index, (name, figure) in enumerate(plots):
         figure.update_layout(template="plotly_white", margin=dict(l=45, r=30, t=65, b=45))
         safe_name = re.sub(r"[^A-Za-z0-9_.-]", "_", name)
-        figure_path = figures_dir / f"{safe_name}.html"
-        pio.write_html(figure, figure_path, include_plotlyjs="directory")
-        html_files.append(figure_path)
-        fragments.append(
-            pio.to_html(
-                figure,
-                full_html=False,
-                include_plotlyjs=True if index == 0 else False,
-                config={"responsive": True, "displaylogo": False},
+        if options.export_png:
+            log.info("Saving PNG: %s", figures_dir / f"{safe_name}.png")
+            write_figure_png(figure, figures_dir / f"{safe_name}.png", options)
+        if options.export_figure_html:
+            pio.write_html(figure, figures_dir / f"{safe_name}.html", include_plotlyjs="directory")
+        if options.export_html:
+            fragments.append(
+                pio.to_html(
+                    figure,
+                    full_html=False,
+                    include_plotlyjs=True if index == 0 else False,
+                    config={"responsive": True, "displaylogo": False},
+                )
             )
-        )
+    if options.export_html:
+        _write_html_report(output, frame, statistics, options, fragments)
+    if options.export_report_png:
+        error_path = output / "report_png_error.txt"
+        try:
+            export_html_to_png([output / "report.html"], options)
+            error_path.unlink(missing_ok=True)
+        except Exception as exc:
+            message = (
+                f"Optional report.png screenshot failed: {exc}. "
+                "Chart PNGs, HTML report, and evaluation results have been saved."
+            )
+            error_path.write_text(message, encoding="utf-8")
+            log.warning("%s", message)
+
+
+def _write_html_report(output, frame, statistics, options, fragments):
     columns = [
         c
         for c in frame
@@ -303,5 +326,3 @@ row=>{row.style.display=row.textContent.toLowerCase().includes(query)?'':'none';
     report_tmp = output / "report.html.tmp"
     report_tmp.write_text(document, encoding="utf-8")
     report_tmp.replace(output / "report.html")
-    if options.export_png:
-        export_html_to_png([*html_files, output / "report.html"], options)
